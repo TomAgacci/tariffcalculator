@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tariff Revenue Calculator</title>
+<!--
+Tariff Revenue Calculator
+SPDX-License-Identifier: CC0-1.0
+CC0 1.0 Universal Public Domain Dedication:
+https://creativecommons.org/publicdomain/zero/1.0/
+To the extent possible under law, the author dedicates this original code
+to the public domain. No warranty is provided.
+This is an illustrative model, not an official revenue forecast.
+-->
+<style>
+*{box-sizing:border-box}body{font:16px Arial,sans-serif;background:#f2f5f6;color:#222;margin:0;padding:18px}
+main{max-width:1100px;margin:auto;background:white;border-radius:12px;padding:22px}
+h1{color:#176b56}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+label{display:block;font-weight:bold;margin-bottom:5px}input{width:100%;padding:10px;border:1px solid #888;border-radius:5px;font-size:16px}
+button{background:#176b56;color:white;border:0;border-radius:5px;padding:11px 18px;cursor:pointer;margin:15px 8px 10px 0}
+.output{background:#176b56;color:white;padding:16px;border-radius:8px;margin-top:15px}
+#total{font-size:28px;font-weight:bold}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:800px;font-size:13px}
+th,td{border-bottom:1px solid #ccc;padding:9px;text-align:right}th{background:#176b56;color:white}td:first-child,th:first-child{text-align:left}
+tr:nth-child(even){background:#f1f6f4}.formula{font-family:monospace;white-space:nowrap}
+#error{color:#a32113;font-weight:bold}small{color:#555}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>Tariff Revenue Calculator</h1>
+<p>Adjust the projection years, inflation, import volume growth, and tariff rates. All dollar values are illustrative.</p>
+<div class="fields">
+<div><label for="baseline">Original 10-year estimate ($ trillion)</label><input id="baseline" type="number" value="1.7" min="0" max="1000" step="0.1"></div>
+<div><label for="years">Projection years (1-100)</label><input id="years" type="number" value="10" min="1" max="100" step="1"></div>
+<div><label for="inflation">Annual inflation (%)</label><input id="inflation" type="number" value="2.5" min="-20" max="100" step="0.1"></div>
+<div><label for="growth">Annual import-volume growth (%)</label><input id="growth" type="number" value="0" min="-90" max="100" step="0.1"></div>
+<div><label for="startTariff">Starting tariff (%)</label><input id="startTariff" type="number" value="11.2" min="0.01" max="100" step="0.1"></div>
+<div><label for="endTariff">Ending tariff (%)</label><input id="endTariff" type="number" value="11.4" min="0" max="100" step="0.1"></div>
+</div>
+<button type="button" id="calculate">Calculate</button><button type="button" id="reset">Reset</button>
+<p id="error" role="alert"></p>
+<section class="output" aria-live="polite"><div id="total">$0.000 trillion</div><p id="average"></p><p id="difference"></p></section>
+<h2>Year-by-year calculations</h2>
+<div class="scroll"><table><thead><tr><th>Year</th><th>Tariff</th><th>Inflation factor</th><th>Volume factor</th><th>Revenue ($B)</th><th>Cumulative ($B)</th><th>Formula ($B)</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Formula</h2>
+<pre>Annual baseline B = (10-year estimate in $ trillions * 1000) / 10
+Tariff(y) = start + (end - start) * (y - 1) / (N - 1)
+For N = 1, Tariff(1) = start.
+Revenue(y) = B * (1 + inflation/100)^(y - 1)
+               * (1 + volume_growth/100)^(y - 1)
+               * Tariff(y) / start
+Total(N) = sum of Revenue(y) for y = 1 through N</pre>
+<small>Starting assumption: $1.7 trillion over 10 years = $170 billion annual baseline. Changing N extends or shortens that annual revenue stream, not the original baseline denominator. Inflation affects nominal import values, not necessarily real revenue. The model omits behavioral changes, exemptions and other economic effects. License: CC0 1.0 Universal.</small>
+</main>
+<script>
+(function(){
+'use strict';
+const ids=['baseline','years','inflation','growth','startTariff','endTariff'];
+const $=id=>document.getElementById(id);
+const fmt=(x,n=2)=>x.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n});
+function calculate(){
+ const raw=ids.map(id=>$(id).value.trim());
+ const [baseline,years,inflation,growth,start,end]=raw.map(Number);
+ const valid=raw.every(x=>x!=='')&&[baseline,years,inflation,growth,start,end].every(Number.isFinite)&&
+ baseline>=0&&baseline<=1000&&Number.isInteger(years)&&years>=1&&years<=100&&
+ inflation>=-20&&inflation<=100&&growth>=-90&&growth<=100&&start>0&&start<=100&&end>=0&&end<=100;
+ if(!valid){$('error').textContent='Enter valid values within the limits shown.';$('total').textContent='Unavailable';$('average').textContent='';$('difference').textContent='';$('rows').replaceChildren();return;}
+ $('error').textContent='';
+ const B=baseline*100;let total=0;const fragment=document.createDocumentFragment();
+ for(let y=1;y<=years;y++){
+  const rate=years===1?start:start+(end-start)*(y-1)/(years-1);
+  const infFactor=Math.pow(1+inflation/100,y-1);
+  const volumeFactor=Math.pow(1+growth/100,y-1);
+  const revenue=B*infFactor*volumeFactor*(rate/start);
+  total+=revenue;
+  const formula=`${fmt(B)} * ${fmt(1+inflation/100,4)}^${y-1} * ${fmt(1+growth/100,4)}^${y-1} * (${fmt(rate,4)}/${fmt(start,4)})`;
+  const tr=document.createElement('tr');
+  [y,fmt(rate,3)+'%',fmt(infFactor,4),fmt(volumeFactor,4),fmt(revenue),fmt(total),formula].forEach((value,index)=>{
+   const td=document.createElement('td');td.textContent=value;if(index===6)td.className='formula';tr.appendChild(td);
+  });
+  fragment.appendChild(tr);
+ }
+ $('rows').replaceChildren(fragment);
+ $('total').textContent='$'+fmt(total/1000,3)+' trillion over '+years+' year'+(years===1?'':'s');
+ $('average').textContent='Average annual revenue: $'+fmt(total/years)+' billion';
+ const diff=total-B*years;
+ $('difference').textContent='Change versus flat baseline: '+(diff>=0?'+':'-')+'$'+fmt(Math.abs(diff))+' billion';
+}
+$('calculate').addEventListener('click',calculate);
+ids.forEach(id=>$(id).addEventListener('input',calculate));
+$('reset').addEventListener('click',()=>{['1.7','10','2.5','0','11.2','11.4'].forEach((v,i)=>$(ids[i]).value=v);calculate();});
+calculate();
+})();
+</script>
+</body>
+</html>
