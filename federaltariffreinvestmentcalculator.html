@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five-Year Tariff Investment and Savings Calculator</title>
+<!-- Original calculator code: CC0 1.0 Universal Public Domain Dedication.
+     https://creativecommons.org/publicdomain/zero/1.0/
+     SPDX-License-Identifier: CC0-1.0
+     Illustrative model, not an official forecast or financial advice. -->
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px;font:16px Arial,sans-serif;background:#edf3f1;color:#1c2926}
+main{max-width:1050px;margin:auto;padding:24px;border-radius:14px;background:#fff}
+h1{color:#176b56;margin-top:0}h2{margin-top:28px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+label{display:block;font-weight:600;margin-bottom:6px}input,select{width:100%;padding:10px;font:inherit;border:1px solid #7d9690;border-radius:6px;background:#fff;color:#182622}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.card{padding:16px;background:#176b56;color:white;border-radius:10px}.card strong{display:block;font-size:clamp(19px,3vw,27px);margin-top:8px;overflow-wrap:anywhere}
+button{background:#176b56;color:white;border:0;border-radius:6px;padding:11px 18px;cursor:pointer;margin:14px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:790px}th,td{border-bottom:1px solid #cbd5d1;padding:9px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#176b56;color:white}
+#error{color:#b91c1c;font-weight:bold}.note{font-size:13px;color:#465a53;line-height:1.5}input:focus,select:focus,button:focus{outline:3px solid #6cae9c;outline-offset:2px}
+@media(max-width:600px){.grid,.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<h1>Tariff Investment, Corporate Costs & Government Savings</h1>
+<p>Adjust operating costs, sales, principal repayment, interest, and years. All monetary values are hypothetical.</p>
+<div class="grid">
+<div><label for="sales">Total corporate sales ($ trillions)</label><input id="sales" type="number" value="3.57" min="0" max="1000" step="0.01"></div>
+<div><label for="cost">Corporate operating costs (% of sales)</label><input id="cost" type="number" value="60" min="0" max="100" step="0.1"></div>
+<div><label for="repay">Government principal repayment ($ billions)</label><input id="repay" type="number" value="850" min="0" max="1000000" step="1"></div>
+<div><label for="interest">Government savings interest (% per year)</label><input id="interest" type="number" value="3" min="0" max="30" step="0.1"></div>
+<div><label for="years">Projection years (1-100)</label><input id="years" type="number" value="5" min="1" max="100" step="1"></div>
+<div><label for="mode">Repayment schedule</label><select id="mode"><option value="equal">Equal payments at each year-end</option><option value="final">Full payment at final year-end</option></select></div>
+</div>
+<p id="error" role="alert"></p>
+<div class="cards" aria-live="polite">
+<div class="card">Corporate profit after government repayment<strong id="profit"></strong></div>
+<div class="card">Government ending savings balance<strong id="bank"></strong></div>
+<div class="card">Government savings interest earned<strong id="earned"></strong></div>
+<div class="card">Total corporate operating expenses<strong id="expenses"></strong></div>
+</div>
+<h2>Year-by-year accounting ($ billions)</h2>
+<div class="scroll"><table><thead><tr><th>Year</th><th>Sales</th><th>Operating costs</th><th>Principal repaid</th><th>Corporate cash after repayment</th><th>Government savings balance</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Formulas</h2>
+<p>Corporate profit = Total sales x (1 - Operating cost percentage / 100) - Total principal repayment.</p>
+<p>Government bank balance (end of year) = Previous balance x (1 + annual interest / 100) + Year-end principal repayment.</p>
+<p>Government savings interest earned = Ending bank balance - Total principal repayments.</p>
+<p class="note">Annual sales use a linear production ramp: year 1 has weight 1, year 2 weight 2, and so on. The weights sum to N(N+1)/2. Savings start at $0 and earn interest only on deposits already received. This calculator excludes federal lease/revenue-sharing payments. Negative annual corporate cash indicates additional financing is required. The assumed $3.57 trillion sales and $850 billion investment are not independently verified forecasts. No loan interest, taxes, depreciation, fees, or investment residual value are modeled. Government savings interest is hypothetical and is not a representation of how federal Treasury cash management works.</p>
+<button id="reset" type="button">Reset defaults</button>
+<p class="note">License: CC0 1.0 Universal. This original calculator code is dedicated to the public domain to the extent legally possible.</p>
+</main>
+<script>
+(()=>{
+'use strict';
+const ids=['sales','cost','repay','interest','years'];
+const get=id=>document.getElementById(id);
+const money=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'B';
+function calculate(){
+ const raw=ids.map(id=>get(id).value.trim());
+ const [sales,cost,repay,interest,years]=raw.map(Number);
+ const valid=raw.every(s=>s!=='')&&[sales,cost,repay,interest,years].every(Number.isFinite)&&
+ sales>=0&&sales<=1000&&cost>=0&&cost<=100&&repay>=0&&repay<=1000000&&
+ interest>=0&&interest<=30&&Number.isInteger(years)&&years>=1&&years<=100;
+ if(!valid){get('error').textContent='Please enter valid values within the input limits.';
+  ['profit','bank','earned','expenses'].forEach(id=>get(id).textContent='Unavailable');
+  get('rows').replaceChildren();return;}
+ get('error').textContent='';
+ const totalSales=sales*1000;
+ const totalExpenses=totalSales*cost/100;
+ const profit=totalSales-totalExpenses-repay;
+ const weights=years*(years+1)/2;
+ let bank=0,paid=0;
+ const rows=document.createDocumentFragment();
+ for(let y=1;y<=years;y++){
+  const annualSales=totalSales*y/weights;
+  const annualCosts=annualSales*cost/100;
+  const payment=get('mode').value==='equal'?repay/years:(y===years?repay:0);
+  bank=bank*(1+interest/100)+payment;
+  paid+=payment;
+  const tr=document.createElement('tr');
+  [String(y),money(annualSales),money(annualCosts),money(payment),money(annualSales-annualCosts-payment),money(bank)].forEach(v=>{
+   const td=document.createElement('td');td.textContent=v;tr.appendChild(td);
+  });
+  rows.appendChild(tr);
+ }
+ get('rows').replaceChildren(rows);
+ get('profit').textContent=money(profit);
+ get('bank').textContent=money(bank);
+ get('earned').textContent=money(bank-paid);
+ get('expenses').textContent=money(totalExpenses);
+}
+ids.forEach(id=>get(id).addEventListener('input',calculate));
+get('mode').addEventListener('change',calculate);
+get('reset').addEventListener('click',()=>{
+ ['3.57','60','850','3','5'].forEach((value,i)=>get(ids[i]).value=value);
+ get('mode').value='equal';calculate();
+});
+calculate();
+})();
+</script>
+</body></html>
