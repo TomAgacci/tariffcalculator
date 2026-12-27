@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Profit-Linked Tariff Investment Calculator</title>
+<!-- SPDX-License-Identifier: CC0-1.0
+CC0 1.0 Universal Public Domain Dedication: https://creativecommons.org/publicdomain/zero/1.0/
+Original calculator code dedicated to the public domain where legally possible. No warranty. -->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f1;color:#1a302a;font:16px/1.5 Arial,sans-serif;padding:18px}main{max-width:1120px;margin:auto;background:white;padding:24px;border-radius:12px}h1,h2{color:#176b56}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}label{display:block;font-weight:bold;margin-bottom:5px}input,select{width:100%;padding:10px;font:inherit;border:1px solid #789087;border-radius:6px;background:white;color:#172820}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}.card{background:#176b56;color:white;border-radius:8px;padding:15px}.card strong{display:block;font-size:clamp(19px,3vw,25px);overflow-wrap:anywhere}button{background:#176b56;color:white;border:0;padding:10px 18px;border-radius:6px;cursor:pointer;margin:14px 0}.scroll{overflow:auto}table{border-collapse:collapse;min-width:1200px;width:100%;font-size:13px}th,td{padding:9px;border-bottom:1px solid #cad9d0;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#176b56;color:white}#error{color:#b91c1c;font-weight:bold}.note{font-size:13px;color:#4a5f55}input:focus,select:focus,button:focus{outline:3px solid #8bbda7;outline-offset:2px}@media(max-width:600px){.grid,.cards{grid-template-columns:1fr}main{padding:16px}}
+</style></head><body><main>
+<h1>Profit-Linked Tariff Investment Calculator</h1>
+<p>Corporate sales remain adjustable at the top. The projection years, annual volume growth, selling-price inflation, and reinvested profits now change calculated sales automatically.</p>
+<div class="grid">
+<div><label for="sales">Total corporate sales ($ trillions, original 5-year baseline)</label><input id="sales" type="number" min="0" max="1000" step="0.01" value="3.57"></div>
+<div><label for="cost">Operating costs (% of sales)</label><input id="cost" type="number" min="0" max="100" step="0.1" value="60"></div>
+<div><label for="principal">Government investment to repay ($ billions)</label><input id="principal" type="number" min="0" max="1000000" step="1" value="850"></div>
+<div><label for="share">Government share of profit after repayment (%)</label><input id="share" type="number" min="0" max="100" step="0.1" value="10"></div>
+<div><label for="interest">Government savings interest (% annually)</label><input id="interest" type="number" min="0" max="30" step="0.1" value="3"></div>
+<div><label for="years">Projection years (1-100)</label><input id="years" type="number" min="1" max="100" step="1" value="5"></div>
+<div><label for="growth">Annual sales volume growth (%)</label><input id="growth" type="number" min="-50" max="100" step="0.1" value="0"></div>
+<div><label for="inflation">Annual selling-price inflation (%)</label><input id="inflation" type="number" min="-20" max="100" step="0.1" value="0"></div>
+<div><label for="reinvest">Reinvest corporate retained earnings (%)</label><input id="reinvest" type="number" min="0" max="100" step="0.1" value="0"></div>
+<div><label for="productivity">Annual sales per $1 cumulative reinvestment (times)</label><input id="productivity" type="number" min="0" max="10" step="0.1" value="1"></div>
+<div><label for="mode">Principal repayment target</label><select id="mode"><option value="equal">Equal annual targets, limited by surplus</option><option value="final">Repay at final year, limited by surplus</option><option value="sweep">Repay as much as possible each year</option></select></div>
+</div>
+<p id="error" role="alert"></p>
+<div class="cards" aria-live="polite">
+<div class="card">Calculated total corporate sales<strong id="calcsales"></strong></div>
+<div class="card">Corporate retained cash after reinvestment<strong id="corp"></strong></div>
+<div class="card">Corporate cumulative reinvestment<strong id="invested"></strong></div>
+<div class="card">Government savings ending balance<strong id="bank"></strong></div>
+<div class="card">Government interest earned<strong id="earned"></strong></div>
+<div class="card">Government principal repaid<strong id="repaid"></strong></div>
+<div class="card">Unpaid government principal<strong id="unpaid"></strong></div>
+<div class="card">Government profit-share payments<strong id="shared"></strong></div>
+<div class="card">Corporate operating expenses<strong id="expenses"></strong></div>
+<div class="card">Corporate operating surplus<strong id="surplus"></strong></div>
+</div>
+<h2>Year-by-year accounting ($ billions)</h2><div class="scroll"><table><thead><tr><th>Year</th><th>Sales</th><th>Operating costs</th><th>Operating surplus</th><th>Principal repaid</th><th>Profit share paid</th><th>Reinvested</th><th>Corporate cash</th><th>Unpaid principal</th><th>Bank interest</th><th>Gov. savings</th></tr></thead><tbody id="rows"></tbody></table></div>
+<h2>Calculation method</h2>
+<p>Baseline annual sales in year y = (five-year baseline in billions / 15) x y. For any selected number of years, annual sales = baseline annual sales x (1 + volume growth)^(y-1) x (1 + inflation)^(y-1) + prior cumulative reinvestment x sales productivity.</p>
+<p>Operating surplus = sales minus operating costs. Principal payments are limited by available surplus. Government profit share is applied to the remainder. Corporate retained earnings can be reinvested, raising sales in following years. The government's interest compounds on its prior bank balance, then the year's actual principal and profit-share payments are deposited.</p>
+<p class="note">At five years, zero growth, zero inflation, and zero reinvestment, the baseline is exactly $3.57 trillion. Changing the number of years extends or shortens the same original sales ramp rather than spreading $3.57 trillion over more years. Operating costs, repayment schedule, and government profit share affect future sales only if reinvestment is greater than 0%. Government interest never directly increases corporate sales. The government profit-share percentage is an optional hypothetical payment, not an existing federal requirement. No federal lease or contract receipts are included. Taxes, borrowing, depreciation, capital losses, land availability, and market demand are not modeled.</p>
+<button id="reset" type="button">Reset defaults</button>
+<p class="note">CC0 1.0 Universal Public Domain Dedication. <a href="https://creativecommons.org/publicdomain/zero/1.0/">License text</a>. Illustrative model, not an official forecast.</p>
+</main><script>
+(()=>{'use strict';const ids=['sales','cost','principal','share','interest','years','growth','inflation','reinvest','productivity'];const el=id=>document.getElementById(id);const fmt=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+'B';
+function update(){const raw=ids.map(id=>el(id).value.trim());const [sales,cost,principal,share,interest,years,growth,inflation,reinvest,productivity]=raw.map(Number);
+const ok=raw.every(s=>s!=='')&&raw.every(s=>Number.isFinite(Number(s)))&&sales>=0&&sales<=1000&&cost>=0&&cost<=100&&principal>=0&&principal<=1000000&&share>=0&&share<=100&&interest>=0&&interest<=30&&Number.isInteger(years)&&years>=1&&years<=100&&growth>=-50&&growth<=100&&inflation>=-20&&inflation<=100&&reinvest>=0&&reinvest<=100&&productivity>=0&&productivity<=10;
+const outputs=['calcsales','corp','invested','bank','earned','repaid','unpaid','shared','expenses','surplus'];if(!ok){el('error').textContent='Enter valid numbers within the displayed limits.';outputs.forEach(id=>el(id).textContent='Unavailable');el('rows').replaceChildren();return;}el('error').textContent='';
+const mode=el('mode').value;let outstanding=principal,paid=0,shared=0,bank=0,earned=0,corp=0,expenses=0,surplus=0,reinvested=0,totalSales=0;const body=document.createDocumentFragment();
+for(let y=1;y<=years;y++){
+const baseline=(sales*1000/15)*y*Math.pow(1+growth/100,y-1)*Math.pow(1+inflation/100,y-1);
+const s=baseline+reinvested*productivity,c=s*cost/100,op=Math.max(0,s-c);expenses+=c;surplus+=op;totalSales+=s;
+let target=0;if(mode==='sweep')target=outstanding;else if(mode==='final')target=y===years?outstanding:0;else target=Math.min(outstanding,Math.max(0,principal*y/years-paid));
+const payment=Math.min(outstanding,op,target);outstanding=Math.max(0,outstanding-payment);paid+=payment;
+const sharePaid=(op-payment)*share/100,available=op-payment-sharePaid,added=available*reinvest/100,retained=available-added;shared+=sharePaid;reinvested+=added;corp+=retained;
+const interestThisYear=bank*interest/100;earned+=interestThisYear;bank+=interestThisYear+payment+sharePaid;
+const tr=document.createElement('tr');[String(y),fmt(s),fmt(c),fmt(op),fmt(payment),fmt(sharePaid),fmt(added),fmt(retained),fmt(outstanding),fmt(interestThisYear),fmt(bank)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr);
+}
+el('rows').replaceChildren(body);[['calcsales',totalSales],['corp',corp],['invested',reinvested],['bank',bank],['earned',earned],['repaid',paid],['unpaid',outstanding],['shared',shared],['expenses',expenses],['surplus',surplus]].forEach(([id,v])=>el(id).textContent=fmt(v));}
+ids.forEach(id=>el(id).addEventListener('input',update));el('mode').addEventListener('change',update);el('reset').addEventListener('click',()=>{['3.57','60','850','10','3','5','0','0','0','1'].forEach((v,i)=>el(ids[i]).value=v);el('mode').value='equal';update()});update();})();
+</script></body></html>
